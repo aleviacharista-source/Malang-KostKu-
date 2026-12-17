@@ -1,0 +1,405 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pelanggan KostKu beserta preferensi pencarian kost di Malang.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "campus": {
+          "type": "string",
+          "enum": ["Semua", "UB", "UM", "UIN", "Polinema"]
+        },
+        "kostType": {
+          "type": "string",
+          "enum": ["Putri", "Putra", "Campur"]
+        },
+        "maxBudget": {
+          "type": "number"
+        },
+        "quickReady": {
+          "type": "boolean"
+        },
+        "quickAcWifi": {
+          "type": "boolean"
+        },
+        "quickPrivateBath": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "campus",
+        "kostType",
+        "maxBudget",
+        "quickReady",
+        "quickAcWifi",
+        "quickPrivateBath",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Catatan pemesanan kamar kost menggunakan pembayaran Virtual Account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "bankName": {
+          "type": "string",
+          "enum": [
+            "BCA Virtual Account",
+            "Mandiri Virtual Account",
+            "BNI Virtual Account",
+            "BRI Virtual Account"
+          ]
+        },
+        "vaNumber": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^[0-9]+$"
+        },
+        "moveInDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "durationMonths": {
+          "type": "integer"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu_pembayaran", "terkonfirmasi"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "kostId",
+        "kostName",
+        "bankName",
+        "vaNumber",
+        "moveInDate",
+        "durationMonths",
+        "totalAmount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Daftar tunggu notifikasi kamar kosong untuk kost tertentu.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "kostId", "kostName", "createdAt"]
+    },
+    "SurveySchedule": {
+      "title": "SurveySchedule",
+      "description": "Jadwal survei offline gratis yang diajukan pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "scheduledDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "kostId", "kostName", "scheduledDate", "createdAt"]
+    },
+    "KostProperty": {
+      "title": "KostProperty",
+      "description": "Data tempat kost: alamat, foto, harga, gambar 360 derajat, Google Map, dan atribut filter.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "alamat": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "harga": {
+          "type": "number"
+        },
+        "foto": {
+          "type": "array"
+        },
+        "gambar360": {
+          "type": "array"
+        },
+        "googleMap": {
+          "type": "object",
+          "description": "Lokasi Google Map kost (lat, lng, mapsUrl, dan opsional radiusMeters untuk jarak radius)"
+        },
+        "campus": {
+          "type": "string",
+          "enum": ["UB", "UM", "UIN", "Polinema"]
+        },
+        "kostType": {
+          "type": "string",
+          "enum": ["Putri", "Putra", "Campur"]
+        },
+        "hasAC": {
+          "type": "boolean"
+        },
+        "hasWifi": {
+          "type": "boolean"
+        },
+        "hasPrivateBath": {
+          "type": "boolean"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "alamat",
+        "harga",
+        "foto",
+        "gambar360",
+        "googleMap",
+        "campus",
+        "kostType",
+        "hasAC",
+        "hasWifi",
+        "hasPrivateBath",
+        "ready",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KostAdminAssignment": {
+      "title": "KostAdminAssignment",
+      "description": "Penugasan admin kost tertentu yang dimasukkan oleh admin utama.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "kostId", "assignedBy", "createdAt"]
+    },
+    "SuperAdmin": {
+      "title": "SuperAdmin",
+      "description": "Daftar admin utama yang mengelola admin kost dan analisis pemilik kost.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Ulasan pengguna KostKu (nama panggilan, bintang 1-5, komentar) yang dapat dibaca publik.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "kostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorUid", "nickname", "rating", "comment", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pelanggan dan preferensi kost pribadi"
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Riwayat booking kamar kost dengan Virtual Account"
+    },
+    "/users/{userId}/waitlist/{kostId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Antrean notifikasi kamar kosong milik pengguna"
+    },
+    "/users/{userId}/surveys/{kostId}": {
+      "schema": { "$ref": "#/entities/SurveySchedule" },
+      "description": "Jadwal survei lokasi kost milik pengguna"
+    },
+    "/kosts/{kostId}": {
+      "schema": { "$ref": "#/entities/KostProperty" },
+      "description": "Data tempat kost termasuk alamat, foto, harga, gambar 360, Google Map, dan filter"
+    },
+    "/kosts/{kostId}/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/KostAdminAssignment" },
+      "description": "Penugasan admin untuk kost tertentu yang dikelola admin utama"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/SuperAdmin" },
+      "description": "Daftar admin utama KostKu"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Ulasan publik dari pengguna terautentikasi Google"
+    }
+  }
+}

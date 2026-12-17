@@ -1,0 +1,8 @@
+{
+  "name": "KostKu — Cari Kost di Malang Makin Pasti & Nyaman",
+  "description": "Platform pencarian, tur video 360°, survei, dan booking kost terverifikasi di sekitar kampus Kota Malang (UB, UM, UIN, Polinema).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

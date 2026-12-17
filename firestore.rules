@@ -1,0 +1,369 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isGoogleUser() {
+      return isVerifiedUser() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'aleviacharista@gmail.com' ||
+        request.auth.uid == 'aleviacharista@gmail.com'
+      );
+    }
+
+    function isKostAdmin(kostId) {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/kosts/$(kostId)/admins/$(request.auth.uid));
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasParentKost(kostId) {
+      return exists(/databases/$(database)/documents/kosts/$(kostId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.campus is string
+        && data.campus in ['Semua', 'UB', 'UM', 'UIN', 'Polinema']
+        && data.kostType is string
+        && data.kostType in ['Putri', 'Putra', 'Campur']
+        && data.maxBudget is number
+        && data.maxBudget >= 600000
+        && data.maxBudget <= 10000000
+        && data.quickReady is bool
+        && data.quickAcWifi is bool
+        && data.quickPrivateBath is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data, userId) {
+      return data.userId is string
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.kostId is string
+        && isValidId(data.kostId)
+        && data.kostName is string
+        && data.kostName.size() >= 1
+        && data.kostName.size() <= 120
+        && data.bankName is string
+        && data.bankName in ['BCA Virtual Account', 'Mandiri Virtual Account', 'BNI Virtual Account', 'BRI Virtual Account']
+        && data.vaNumber is string
+        && data.vaNumber.size() >= 8
+        && data.vaNumber.size() <= 32
+        && data.vaNumber.matches('^[0-9]+$')
+        && data.moveInDate is string
+        && data.moveInDate.size() == 10
+        && data.moveInDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.durationMonths is int
+        && data.durationMonths >= 1
+        && data.durationMonths <= 12
+        && data.totalAmount is number
+        && data.totalAmount >= 100000
+        && data.totalAmount <= 100000000
+        && data.status is string
+        && data.status in ['menunggu_pembayaran', 'terkonfirmasi']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWaitlist(data, userId, kostId) {
+      return data.userId is string
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.kostId is string
+        && data.kostId == kostId
+        && isValidId(data.kostId)
+        && data.kostName is string
+        && data.kostName.size() >= 1
+        && data.kostName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSurvey(data, userId, kostId) {
+      return data.userId is string
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.kostId is string
+        && data.kostId == kostId
+        && isValidId(data.kostId)
+        && data.kostName is string
+        && data.kostName.size() >= 1
+        && data.kostName.size() <= 120
+        && data.scheduledDate is string
+        && data.scheduledDate.size() == 10
+        && data.scheduledDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKostProperty(data, kostId) {
+      return data.id is string
+        && data.id == kostId
+        && isValidId(data.id)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.alamat is string
+        && data.alamat.size() >= 3
+        && data.alamat.size() <= 240
+        && data.harga is number
+        && data.harga >= 200000
+        && data.harga <= 50000000
+        && data.foto is list
+        && data.foto.size() >= 1
+        && data.foto.size() <= 15
+        && data.foto[0] is string
+        && data.foto[0].size() <= 500
+        && data.gambar360 is list
+        && data.gambar360.size() <= 10
+        && (data.gambar360.size() == 0 || (data.gambar360[0] is string && data.gambar360[0].size() <= 500))
+        && data.googleMap is map
+        && data.googleMap.keys().hasAll(['lat', 'lng', 'mapsUrl'])
+        && data.googleMap.keys().hasOnly(['lat', 'lng', 'mapsUrl', 'radiusMeters'])
+        && data.googleMap.lat is number
+        && data.googleMap.lng is number
+        && data.googleMap.mapsUrl is string
+        && data.googleMap.mapsUrl.size() >= 5
+        && data.googleMap.mapsUrl.size() <= 500
+        && (!('radiusMeters' in data.googleMap) || (data.googleMap.radiusMeters is number && data.googleMap.radiusMeters >= 50 && data.googleMap.radiusMeters <= 50000))
+        && data.campus is string
+        && data.campus in ['UB', 'UM', 'UIN', 'Polinema']
+        && data.kostType is string
+        && data.kostType in ['Putri', 'Putra', 'Campur']
+        && data.hasAC is bool
+        && data.hasWifi is bool
+        && data.hasPrivateBath is bool
+        && data.ready is bool
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKostAdminAssignment(data, kostId, adminUid) {
+      return data.uid is string
+        && data.uid == adminUid
+        && isValidId(data.uid)
+        && data.kostId is string
+        && data.kostId == kostId
+        && isValidId(data.kostId)
+        && data.assignedBy is string
+        && isValidId(data.assignedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSuperAdmin(data, adminUid) {
+      return data.uid is string
+        && data.uid == adminUid
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.nickname is string
+        && data.nickname.size() >= 1
+        && data.nickname.size() <= 50
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 3
+        && data.comment.size() <= 500
+        && (!('kostName' in data) || (data.kostName is string && data.kostName.size() >= 1 && data.kostName.size() <= 120))
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSuperAdmin() && isValidId(adminUid);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && isValidId(adminUid)
+        && isValidSuperAdmin(incoming(), adminUid)
+        && incoming().keys().hasAll(['uid', 'email', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSuperAdmin() && isValidId(adminUid);
+    }
+
+    match /kosts/{kostId} {
+      allow get: if isValidId(kostId);
+      allow list: if true;
+      allow create: if isSuperAdmin()
+        && isValidId(kostId)
+        && isValidKostProperty(incoming(), kostId)
+        && incoming().keys().hasAll(['id', 'name', 'alamat', 'harga', 'foto', 'gambar360', 'googleMap', 'campus', 'kostType', 'hasAC', 'hasWifi', 'hasPrivateBath', 'ready', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'name', 'alamat', 'harga', 'foto', 'gambar360', 'googleMap', 'campus', 'kostType', 'hasAC', 'hasWifi', 'hasPrivateBath', 'ready', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isSuperAdmin() || isKostAdmin(kostId))
+        && isValidId(kostId)
+        && isValidKostProperty(incoming(), kostId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'alamat', 'harga', 'foto', 'gambar360', 'googleMap', 'campus', 'kostType', 'hasAC', 'hasWifi', 'hasPrivateBath', 'ready', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(kostId);
+
+      match /admins/{adminUid} {
+        allow get: if (isSuperAdmin() || (isVerifiedUser() && request.auth.uid == adminUid))
+          && isValidId(kostId)
+          && isValidId(adminUid);
+        allow list: if isSuperAdmin() && isValidId(kostId);
+        allow create: if isSuperAdmin()
+          && isValidId(kostId)
+          && isValidId(adminUid)
+          && hasParentKost(kostId)
+          && isValidKostAdminAssignment(incoming(), kostId, adminUid)
+          && incoming().keys().hasAll(['uid', 'kostId', 'assignedBy', 'createdAt'])
+          && incoming().keys().hasOnly(['uid', 'kostId', 'assignedBy', 'createdAt'])
+          && incoming().assignedBy == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSuperAdmin() && isValidId(kostId) && isValidId(adminUid);
+      }
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isGoogleUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().keys().hasAll(['authorUid', 'nickname', 'rating', 'comment', 'createdAt'])
+        && incoming().keys().hasOnly(['authorUid', 'nickname', 'rating', 'comment', 'kostName', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reviewId)
+        && isVerifiedUser()
+        && (existing().authorUid == request.auth.uid || isSuperAdmin());
+    }
+
+    match /users/{userId} {
+      allow get: if ((isSignedIn() && request.auth.uid == userId) || isSuperAdmin()) && isValidId(userId);
+      allow list: if isSuperAdmin();
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /bookings/{bookingId} {
+        allow get: if ((isSignedIn() && request.auth.uid == userId) || isSuperAdmin()) && isValidId(userId) && isValidId(bookingId) && hasParentUser(userId);
+        allow list: if ((isSignedIn() && request.auth.uid == userId) || isSuperAdmin()) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookingId)
+          && hasParentUser(userId)
+          && isValidBooking(incoming(), userId)
+          && incoming().keys().hasAll(['userId', 'kostId', 'kostName', 'bankName', 'vaNumber', 'moveInDate', 'durationMonths', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'kostId', 'kostName', 'bankName', 'vaNumber', 'moveInDate', 'durationMonths', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+          && incoming().status == 'menunggu_pembayaran'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookingId)
+          && hasParentUser(userId)
+          && isValidBooking(incoming(), userId)
+          && existing().status == 'menunggu_pembayaran'
+          && incoming().status == 'terkonfirmasi'
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /waitlist/{kostId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(kostId) && hasParentUser(userId);
+        allow list: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(kostId)
+          && hasParentUser(userId)
+          && isValidWaitlist(incoming(), userId, kostId)
+          && incoming().keys().hasAll(['userId', 'kostId', 'kostName', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'kostId', 'kostName', 'createdAt'])
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(kostId) && hasParentUser(userId);
+      }
+
+      match /surveys/{kostId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(kostId) && hasParentUser(userId);
+        allow list: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(kostId)
+          && hasParentUser(userId)
+          && isValidSurvey(incoming(), userId, kostId)
+          && incoming().keys().hasAll(['userId', 'kostId', 'kostName', 'scheduledDate', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'kostId', 'kostName', 'scheduledDate', 'createdAt'])
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(kostId) && hasParentUser(userId);
+      }
+    }
+  }
+}
