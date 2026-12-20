@@ -32,7 +32,6 @@ import {
   VirtualAccountBank,
   auth,
   confirmBookingInDb,
-  consumeGoogleRedirectContext,
   createBookingInDb,
   createOrUpdateUserProfile,
   createReviewInDb,
@@ -42,9 +41,6 @@ import {
   fetchUserProfile,
   fetchUserSurveys,
   fetchUserWaitlist,
-  peekGoogleRedirectContext,
-  readGoogleRedirectResult,
-  signInWithGoogleSmart,
   toggleWaitlistInDb,
   updateUserPreferencesInDb,
 } from './firebase';
@@ -61,7 +57,7 @@ import { ReviewSection } from './components/ReviewSection';
 import { AdminPage } from './components/AdminPage';
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  campus: 'UB',
+  campus: 'BINUS',
   kostType: 'Putri',
   maxBudget: 2500000,
   quickReady: false,
@@ -145,6 +141,7 @@ export default function App() {
           setUserProfile(profile);
           setPreferences({
             campus: profile.campus,
+            customCampus: profile.customCampus,
             kostType: profile.kostType,
             maxBudget: profile.maxBudget,
             quickReady: profile.quickReady,
@@ -166,10 +163,8 @@ export default function App() {
           );
         } else if (
           firebaseUser.emailVerified &&
-          window.location.pathname.replace(/\/+$/, '') !== '/admin' &&
-          peekGoogleRedirectContext() !== 'review'
+          window.location.pathname.replace(/\/+$/, '') !== '/admin'
         ) {
-          // New Google Login user who hasn't filled preferences yet
           setPrefOnboarding(true);
           setPrefModalOpen(true);
         }
@@ -179,47 +174,6 @@ export default function App() {
     });
 
     return unsubscribe;
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const handleRedirectReturn = async () => {
-      try {
-        const redirectUser = await readGoogleRedirectResult();
-        const ctx = consumeGoogleRedirectContext();
-        if (!active || !redirectUser) return;
-
-        if (ctx === 'review') {
-          showToast('Login Google berhasil! Anda sekarang dapat mengirim ulasan.');
-          window.setTimeout(() => {
-            document
-              .getElementById('ulasan-kostku')
-              ?.scrollIntoView({ behavior: 'smooth' });
-          }, 150);
-        } else if (ctx === 'admin') {
-          showToast('Login Google admin berhasil.');
-        } else if (ctx === 'auth_modal') {
-          showToast(`Selamat datang, ${redirectUser.displayName || 'Pengguna KostKu'}!`);
-        }
-      } catch (err) {
-        if (!active) return;
-        const code =
-          typeof err === 'object' && err !== null && 'code' in err
-            ? String((err as { code?: string }).code)
-            : '';
-        if (code === 'auth/unauthorized-domain') {
-          showToast(
-            `Domain (${window.location.hostname}) belum terdaftar di Firebase Authorized Domains.`
-          );
-        } else if (err instanceof Error) {
-          showToast(err.message);
-        }
-      }
-    };
-    void handleRedirectReturn();
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -332,6 +286,7 @@ export default function App() {
         setUserProfile(existingProfile);
         setPreferences({
           campus: existingProfile.campus,
+          customCampus: existingProfile.customCampus,
           kostType: existingProfile.kostType,
           maxBudget: existingProfile.maxBudget,
           quickReady: existingProfile.quickReady,
@@ -471,7 +426,7 @@ export default function App() {
     }
 
     if (!user.emailVerified) {
-      showToast('Verifikasi email Anda atau gunakan Google Login untuk menyimpan booking.');
+      showToast('Verifikasi email Anda terlebih dahulu untuk menyimpan booking.');
       return null;
     }
 
@@ -522,31 +477,6 @@ export default function App() {
     showToast(`Jadwal survei offline gratis untuk ${kost.name} terkirim.`);
   };
 
-  const handleReviewGoogleLogin = async () => {
-    signInInFlightRef.current = true;
-    try {
-      const outcome = await signInWithGoogleSmart('review');
-      if (outcome.status === 'redirecting') {
-        return;
-      }
-      const existingProfile = await fetchUserProfile(outcome.user.uid);
-      if (existingProfile) {
-        setUserProfile(existingProfile);
-        setPreferences({
-          campus: existingProfile.campus,
-          kostType: existingProfile.kostType,
-          maxBudget: existingProfile.maxBudget,
-          quickReady: existingProfile.quickReady,
-          quickAcWifi: existingProfile.quickAcWifi,
-          quickPrivateBath: existingProfile.quickPrivateBath,
-        });
-      }
-      showToast('Login Google berhasil! Silakan tulis dan kirim ulasan Anda.');
-    } finally {
-      signInInFlightRef.current = false;
-    }
-  };
-
   const handleSubmitReview = async (input: {
     nickname: string;
     rating: number;
@@ -555,7 +485,7 @@ export default function App() {
   }) => {
     const activeUser = user ?? auth.currentUser;
     if (!activeUser) {
-      throw new Error('Silakan login dengan Google terlebih dahulu.');
+      throw new Error('Silakan login terlebih dahulu untuk mengirim ulasan.');
     }
     const created = await createReviewInDb(activeUser, input);
     setLatestReviews((prev) => [created, ...prev].slice(0, 10));
@@ -601,9 +531,6 @@ export default function App() {
       <AdminPage
         user={user}
         authReady={authReady}
-        onLoginWithGoogle={async () => {
-          await signInWithGoogleSmart('admin');
-        }}
         onLogout={handleLogout}
         onBackHome={() => {
           window.history.pushState({}, '', '/');
@@ -625,21 +552,7 @@ export default function App() {
         user={authReady ? user : null}
         userProfile={userProfile}
         preferences={preferences}
-        onSelectCampus={async (campus) => {
-          const updated = { ...preferences, campus };
-          await handleSavePreferences(updated);
-          showToast(
-            campus === 'Semua'
-              ? 'Menampilkan seluruh area Kota Malang.'
-              : `Filter kampus diubah ke area sekitar ${campus}.`
-          );
-        }}
-        onOpenPreferences={() => {
-          setPrefOnboarding(false);
-          setPrefModalOpen(true);
-        }}
         onOpenAuth={handleOpenAuth}
-        onLogout={handleLogout}
         waitlistCount={waitlistedIds.length}
       />
 
@@ -728,13 +641,29 @@ export default function App() {
                         }
                         className="mt-1.5 w-full cursor-pointer rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] px-3 py-2 text-[13px] font-semibold text-[#241D17] focus:border-[#512F10] focus:outline-none"
                       >
-                        <option value="Semua">Semua Area Malang</option>
                         {CAMPUSES.map((c) => (
                           <option key={c.code} value={c.code}>
                             {c.label}
                           </option>
                         ))}
+                        <option value="Semua">Semua Area Malang</option>
+                        <option value="Custom">Lokasi Kampus Lainnya...</option>
                       </select>
+                      {preferences.campus === 'Custom' && (
+                        <input
+                          type="text"
+                          maxLength={100}
+                          value={preferences.customCampus || ''}
+                          onChange={(e) =>
+                            setPreferences((prev) => ({
+                              ...prev,
+                              customCampus: e.target.value,
+                            }))
+                          }
+                          placeholder="Ketik nama kampus..."
+                          className="mt-2 w-full rounded-xl border border-[#D8CFC3] bg-white px-3 py-1.5 text-xs font-medium text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
+                        />
+                      )}
                     </div>
 
                     {/* 2. Tipe Kost */}
@@ -1143,7 +1072,7 @@ export default function App() {
                         Cari Kost Sesuai Jarak Langkah dari Fakultasmu
                       </h2>
                       <p className="mt-3 max-w-xl text-[13.5px] leading-relaxed text-[#E7D8C7]">
-                        Gunakan visualisasi radius 500m hingga 2km dari gerbang utama kampus UB, UM, UIN, atau Polinema agar hemat ongkos.
+                        Gunakan visualisasi radius 500m hingga 2km dari BINUS Malang, UB, UM, UIN, Polinema, atau ketik lokasi kampus custom agar hemat ongkos.
                       </p>
 
                       <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -1198,7 +1127,7 @@ export default function App() {
 
                         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11.5px] font-bold text-[#241D17] shadow-lg transition-transform group-hover:scale-105 whitespace-nowrap">
                           <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
-                          <span>Gerbang Utama UB Malang</span>
+                          <span>Kampus BINUS Malang</span>
                         </div>
                       </div>
                     </div>
@@ -1213,7 +1142,12 @@ export default function App() {
               reviews={latestReviews}
               loadingReviews={loadingReviews}
               onSubmitReview={handleSubmitReview}
-              onLoginWithGoogle={handleReviewGoogleLogin}
+              onOpenAuth={() =>
+                handleOpenAuth(
+                  'login',
+                  'Silakan Login atau Sign Up untuk mengirim ulasan.'
+                )
+              }
             />
           </>
         )}
@@ -1281,7 +1215,7 @@ export default function App() {
       <footer className="border-t border-[#EAE3DA] bg-white py-6">
         <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 px-4 text-xs text-[#6A5F53] sm:flex-row sm:px-6 lg:px-8">
           <p>
-            © {new Date().getFullYear()} <strong className="text-[#241D17]">KostKu Malang</strong>. Hunian mahasiswa terverifikasi di sekitar UB, UM, UIN &amp; Polinema.
+            © {new Date().getFullYear()} <strong className="text-[#241D17]">KostKu Malang</strong>. Hunian mahasiswa terverifikasi di sekitar BINUS Malang, UB, UM, UIN &amp; Polinema.
           </p>
           <div className="flex items-center gap-5">
             <button

@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { User } from 'firebase/auth';
+import { User, signInWithEmailAndPassword } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  ExternalLink,
   Lock,
   LogOut,
+  Mail,
   MessageSquareQuote,
   RefreshCw,
   Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -17,8 +18,8 @@ import {
 } from 'lucide-react';
 import {
   ADMIN_ACCOUNT_ID,
-  GooglePopupBlockedError,
   ReviewDoc,
+  auth,
   deleteReviewInDb,
   fetchAllReviews,
   isAdminAccount,
@@ -27,7 +28,6 @@ import {
 interface AdminPageProps {
   user: User | null;
   authReady: boolean;
-  onLoginWithGoogle: () => Promise<void>;
   onLogout: () => Promise<void>;
   onBackHome: () => void;
   onReviewDeleted: (reviewId: string) => void;
@@ -48,31 +48,9 @@ function formatReviewDate(review: ReviewDoc): string {
   }
 }
 
-const GoogleIcon = () => (
-  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-    />
-  </svg>
-);
-
 export const AdminPage: React.FC<AdminPageProps> = ({
   user,
   authReady,
-  onLoginWithGoogle,
   onLogout,
   onBackHome,
   onReviewDeleted,
@@ -81,11 +59,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [reviews, setReviews] = useState<ReviewDoc[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [popupBlockedInIframe, setPopupBlockedInIframe] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const loadAllReviews = async () => {
@@ -113,21 +93,38 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   }, [authReady, isAllowed]);
 
-  const handleGoogleLogin = async () => {
+  const handleAdminEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setErrorMsg(null);
-    setPopupBlockedInIframe(false);
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Mohon masukkan email dan kata sandi admin.');
+      return;
+    }
     setAuthLoading(true);
     try {
-      await onLoginWithGoogle();
+      await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (err) {
-      if (err instanceof GooglePopupBlockedError && err.inIframe) {
-        setPopupBlockedInIframe(true);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code)
+          : '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setErrorMsg('Email atau kata sandi admin tidak sesuai.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMsg(
+          'Provider Email/Password belum diaktifkan di Firebase Authentication.'
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Gagal login admin. Silakan coba lagi.'
+        );
       }
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Gagal login dengan Google. Silakan coba lagi.'
-      );
     } finally {
       setAuthLoading(false);
     }
@@ -202,47 +199,62 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </p>
 
           {errorMsg && (
-            <div className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#B91C1C] space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-              {popupBlockedInIframe && typeof window !== 'undefined' && (
-                <a
-                  href={window.location.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#512F10] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#3A2009]"
-                >
-                  <span>Buka Halaman di Tab Baru</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#B91C1C]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
-          <div className="mt-6 space-y-2.5">
-            <button
-              type="button"
-              disabled={authLoading}
-              onClick={handleGoogleLogin}
-              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-[#512F10] px-4 py-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#3A2009] disabled:opacity-60"
-            >
-              <GoogleIcon />
-              <span>
-                {authLoading ? 'Memproses Login...' : 'Login dengan Google'}
-              </span>
-            </button>
+          <form onSubmit={handleAdminEmailLogin} className="mt-5 space-y-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-[#6A5F53]">
+                Email Admin
+              </label>
+              <div className="relative mt-1">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85786A]" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={ADMIN_ACCOUNT_ID}
+                  className="w-full rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] py-2.5 pl-10 pr-4 text-xs text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#6A5F53]">
+                Kata Sandi
+              </label>
+              <div className="relative mt-1">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85786A]" />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  className="w-full rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] py-2.5 pl-10 pr-4 text-xs text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
+                />
+              </div>
+            </div>
 
             <button
-              type="button"
-              onClick={onBackHome}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAE3DA] bg-[#FAF7F3] px-4 py-2.5 text-xs font-bold text-[#241D17] transition-colors hover:bg-[#EFEAE2]"
+              type="submit"
+              disabled={authLoading}
+              className="w-full cursor-pointer rounded-2xl bg-[#512F10] px-4 py-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#3A2009] disabled:opacity-60"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Kembali ke Beranda</span>
+              {authLoading ? 'Memproses Login...' : 'Login Admin'}
             </button>
-          </div>
+          </form>
+
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAE3DA] bg-[#FAF7F3] px-4 py-2.5 text-xs font-bold text-[#241D17] transition-colors hover:bg-[#EFEAE2]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Kembali ke Beranda</span>
+          </button>
         </div>
       </div>
     );
@@ -272,7 +284,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#512F10] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-[#3A2009]"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Keluar &amp; Login Akun Admin</span>
+              <span>Logout</span>
             </button>
 
             <button
@@ -328,14 +340,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <span>Muat Ulang</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void onLogout()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#EAE3DA] bg-[#FAF7F3] px-3.5 py-1.5 text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Keluar</span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#EAE3DA] bg-[#FAF7F3] px-3.5 py-1.5 text-xs font-bold text-[#4A3F35] hover:bg-[#EFEAE2]"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                <span>Setting</span>
+              </button>
+
+              {settingsOpen && (
+                <div className="absolute right-0 z-20 mt-2 w-40 rounded-2xl border border-[#EAE3DA] bg-white p-1.5 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      void onLogout();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

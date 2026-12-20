@@ -3,16 +3,12 @@ import { User } from 'firebase/auth';
 import {
   Bell,
   CheckCircle2,
-  Home,
   LogIn,
-  LogOut,
   Menu,
-  SlidersHorizontal,
   UserPlus,
   X,
 } from 'lucide-react';
 import {
-  CampusCode,
   NavTab,
   UserPreferences,
   formatRupiah,
@@ -26,31 +22,15 @@ interface NavbarProps {
   user: User | null;
   userProfile: UserProfileDoc | null;
   preferences: UserPreferences;
-  onSelectCampus: (campus: CampusCode) => void;
-  onOpenPreferences: () => void;
   onOpenAuth: (mode: AuthMode) => void;
-  onLogout: () => void;
   waitlistCount: number;
 }
 
-const PUBLIC_NAV_ITEMS: { id: NavTab; label: string }[] = [
+const NAV_ITEMS: { id: NavTab; label: string }[] = [
   { id: 'beranda', label: 'Beranda' },
   { id: 'cari-peta', label: 'Cari Kost & Peta' },
   { id: 'detail', label: 'Detail Kost Unggulan' },
   { id: 'booking', label: 'Booking & Pembayaran' },
-];
-
-const AUTH_NAV_ITEMS: { id: NavTab; label: string }[] = [
-  ...PUBLIC_NAV_ITEMS,
-  { id: 'profil', label: 'Profil Saya' },
-];
-
-const CAMPUS_QUICK: { code: CampusCode; label: string }[] = [
-  { code: 'Semua', label: 'Semua' },
-  { code: 'UB', label: 'UB' },
-  { code: 'UM', label: 'UM' },
-  { code: 'UIN', label: 'UIN' },
-  { code: 'Polinema', label: 'Polinema' },
 ];
 
 function getInitials(name: string): string {
@@ -67,17 +47,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   user,
   userProfile,
   preferences,
-  onSelectCampus,
-  onOpenPreferences,
   onOpenAuth,
-  onLogout,
   waitlistCount,
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
-  const navItems = user ? AUTH_NAV_ITEMS : PUBLIC_NAV_ITEMS;
+  const navItems = NAV_ITEMS;
   const displayName =
     userProfile?.displayName ||
     user?.displayName ||
@@ -87,25 +64,33 @@ export const Navbar: React.FC<NavbarProps> = ({
   const photoURL = userProfile?.photoURL || user?.photoURL || undefined;
 
   const campusLabel =
-    preferences.campus === 'Semua' ? 'Semua Malang' : `Dekat ${preferences.campus}`;
+    preferences.campus === 'Semua'
+      ? 'Semua Malang'
+      : preferences.campus === 'Custom'
+      ? preferences.customCampus?.trim()
+        ? `Sekitar ${preferences.customCampus.trim()}`
+        : 'Lokasi Custom'
+      : preferences.campus === 'BINUS'
+      ? 'Dekat BINUS Malang'
+      : `Dekat ${preferences.campus}`;
 
   return (
     <div className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md">
       {/* Main Top Navigation */}
       <header className="border-b border-[#EFEAE2]">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          {/* Brand Logo */}
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
+          {/* Brand Logo (image only, cropped to remove empty margins so mark renders large & crisp) */}
           <button
             type="button"
             onClick={() => onChangeTab('beranda')}
-            className="flex shrink-0 cursor-pointer items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#512F10] rounded-lg"
+            aria-label="KostKu Beranda"
+            className="flex h-11 w-[148px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#512F10] sm:h-12 sm:w-[164px]"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#512F10] text-white shadow-sm">
-              <Home className="h-4.5 w-4.5" strokeWidth={2.2} />
-            </div>
-            <span className="text-[19px] font-bold tracking-tight text-[#241D17] whitespace-nowrap">
-              KostKu
-            </span>
+            <img
+              src="/assets/aistudio/KostKu_House_Pin_Logo_8a1db9d8.png"
+              alt="KostKu"
+              className="h-full w-full scale-[1.16] object-cover object-[50%_48%] mix-blend-multiply"
+            />
           </button>
 
           {/* Center Pill Navigation */}
@@ -136,27 +121,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {user ? (
               <>
-                {/* Compact Campus Switcher */}
-                <div className="hidden md:flex items-center gap-0.5 rounded-full border border-[#EAE3DA] bg-[#FAF7F3] p-1">
-                  {CAMPUS_QUICK.map((item) => {
-                    const active = preferences.campus === item.code;
-                    return (
-                      <button
-                        key={item.code}
-                        type="button"
-                        onClick={() => onSelectCampus(item.code)}
-                        className={`cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          active
-                            ? 'bg-[#512F10] text-white'
-                            : 'text-[#6A5F53] hover:text-[#241D17]'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
                 {/* Notification Bell */}
                 <div className="relative">
                   <button
@@ -209,46 +173,34 @@ export const Navbar: React.FC<NavbarProps> = ({
                   )}
                 </div>
 
-                {/* Profile Chip */}
+                {/* Profile Icon Button (top-right access only; Settings & Logout live in Profile) */}
                 <button
                   type="button"
-                  onClick={() => onChangeTab('profil')}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-full border border-[#EAE3DA] bg-[#FAF7F3] py-1 pl-1 pr-3 transition-colors hover:border-[#D5C9BA]"
+                  title="Profil Saya"
+                  aria-label="Profil Saya"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    onChangeTab('profil');
+                  }}
+                  className={`flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border transition-all ${
+                    activeTab === 'profil'
+                      ? 'border-[#512F10] ring-2 ring-[#512F10]/20'
+                      : 'border-[#EAE3DA] hover:border-[#C6BAB0]'
+                  } bg-[#512F10]`}
                 >
-                  <div className="h-7 w-7 overflow-hidden rounded-full bg-[#512F10]">
-                    {photoURL && !avatarError ? (
-                      <img
-                        src={photoURL}
-                        alt={displayName}
-                        referrerPolicy="no-referrer"
-                        onError={() => setAvatarError(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[11px] font-bold text-white">
-                        {getInitials(displayName)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="hidden sm:block text-left leading-tight">
-                    <p className="max-w-[120px] truncate text-[12px] font-semibold text-[#241D17]">
-                      {displayName}
-                    </p>
-                    <p className="text-[10px] text-[#6A5F53] whitespace-nowrap">
-                      Profil Saya
-                    </p>
-                  </div>
-                </button>
-
-                {/* Quick Logout Button */}
-                <button
-                  type="button"
-                  title="Keluar Akun"
-                  aria-label="Keluar Akun"
-                  onClick={onLogout}
-                  className="hidden sm:flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#EAE3DA] bg-white text-[#6A5F53] transition-colors hover:bg-[#FAF7F3] hover:text-[#B91C1C]"
-                >
-                  <LogOut className="h-4 w-4" />
+                  {photoURL && !avatarError ? (
+                    <img
+                      src={photoURL}
+                      alt={displayName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarError(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[11px] font-bold text-white">
+                      {getInitials(displayName)}
+                    </span>
+                  )}
                 </button>
               </>
             ) : (
@@ -314,40 +266,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 );
               })}
             </div>
-
-            {user && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 md:hidden">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[#6A5F53] mr-1">
-                    Kampus:
-                  </span>
-                  {CAMPUS_QUICK.map((item) => (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => onSelectCampus(item.code)}
-                      className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        preferences.campus === item.code
-                          ? 'bg-[#512F10] text-white'
-                          : 'bg-[#FAF7F3] text-[#6A5F53]'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLogout();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="text-xs font-semibold text-[#B91C1C]"
-                >
-                  Keluar Akun
-                </button>
-              </div>
-            )}
           </div>
         )}
       </header>
@@ -355,36 +273,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Sub-header Personalization Strip: ONLY visible when logged in */}
       {user && (
         <div className="border-b border-[#EFEAE2] bg-[#FAF7F3]">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#6A5F53]">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#241D17]">
-                <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
-                Halo {firstName}!
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2 px-4 py-2 text-[12px] text-[#6A5F53] sm:px-6 lg:px-8">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#241D17] whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
+              Halo {firstName}!
+            </span>
+            <span className="hidden sm:inline text-[#85786A]">
+              Preferensi saat ini:
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="whitespace-nowrap rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35]">
+                {campusLabel}
               </span>
-              <span className="hidden sm:inline text-[#85786A]">
-                Preferensi saat ini:
+              <span className="whitespace-nowrap rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35]">
+                Kost {preferences.kostType}
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35]">
-                  {campusLabel}
-                </span>
-                <span className="rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35]">
-                  Kost {preferences.kostType}
-                </span>
-                <span className="rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35] tabular-nums">
-                  Maks {formatRupiah(preferences.maxBudget)}/bln
-                </span>
-              </div>
+              <span className="whitespace-nowrap rounded-full border border-[#E5DFD6] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4A3F35]">
+                Maks {formatRupiah(preferences.maxBudget)} / bln
+              </span>
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenPreferences}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#512F10] hover:text-[#3A2009] transition-colors"
-            >
-              <span>Ubah Preferensi</span>
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
       )}

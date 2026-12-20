@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   BellRing,
   CalendarCheck,
   CheckCircle2,
   LogOut,
+  Settings,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -48,6 +49,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onConfirmBooking,
   onLogout,
 }) => {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const waitlistedKosts = KOST_LIST.filter((k) => waitlistedIds.includes(k.id));
   const displayName =
     userProfile?.displayName ||
@@ -56,6 +58,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     'Pengguna KostKu';
   const email = userProfile?.email || user.email || '';
   const photoURL = userProfile?.photoURL || user.photoURL || undefined;
+  const campusChipLabel =
+    preferences.campus === 'Semua'
+      ? 'Semua Area Malang'
+      : preferences.campus === 'Custom'
+      ? preferences.customCampus?.trim()
+        ? `Sekitar ${preferences.customCampus.trim()}`
+        : 'Lokasi Custom'
+      : preferences.campus === 'BINUS'
+      ? 'Dekat BINUS Malang'
+      : `Dekat ${preferences.campus}`;
 
   return (
     <section className="mx-auto max-w-[1140px] px-4 py-8 sm:px-6 lg:px-8">
@@ -81,9 +93,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <p className="text-xs font-medium text-[#6A5F53]">{email}</p>
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
               <span className="rounded-full bg-[#FAF7F3] border border-[#EAE3DA] px-2.5 py-0.5 font-semibold text-[#512F10]">
-                {preferences.campus === 'Semua'
-                  ? 'Semua Area Malang'
-                  : `Dekat ${preferences.campus}`}
+                {campusChipLabel}
               </span>
               <span className="rounded-full bg-[#FAF7F3] border border-[#EAE3DA] px-2.5 py-0.5 font-semibold text-[#512F10]">
                 Kost {preferences.kostType}
@@ -104,14 +114,45 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>Ubah Preferensi Kost</span>
           </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#EAE3DA] bg-white px-4 py-2.5 text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2]"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Keluar</span>
-          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#EAE3DA] bg-white px-4 py-2.5 text-xs font-bold text-[#4A3F35] hover:bg-[#FAF7F3]"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span>Setting</span>
+            </button>
+
+            {settingsOpen && (
+              <div className="absolute right-0 z-20 mt-2 w-48 rounded-2xl border border-[#EAE3DA] bg-white p-2 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    onOpenPreferences();
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#4A3F35] hover:bg-[#FAF7F3]"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#512F10]" />
+                  <span>Preferensi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    onLogout();
+                  }}
+                  className="mt-0.5 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

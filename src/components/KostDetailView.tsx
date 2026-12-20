@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CalendarCheck,
   CheckCircle2,
+  Info,
   MapPin,
   RotateCw,
   ShieldCheck,
@@ -156,12 +157,54 @@ export const KostDetailView: React.FC<KostDetailViewProps> = ({
               {kost.description}
             </p>
 
-            {/* Facilities */}
+            {/* Facilities & Payment Terms */}
             <div className="mt-6 border-t border-[#EFEAE2] pt-5">
               <h2 className="text-sm font-bold text-[#241D17]">
-                Fasilitas Kamar & Bersama
+                Ketentuan Sewa &amp; Fasilitas Kost
               </h2>
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+
+              {/* Prominent Payment Terms Callout */}
+              <div className="mt-3 rounded-2xl border border-[#E5C9A8] bg-[#FFF8F0] p-4">
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#512F10] text-white">
+                    <Info className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold uppercase tracking-wide text-[#512F10]">
+                      Ketentuan Pembayaran Awal Kost
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#4A3F35]">
+                      {kost.paymentTerms}
+                    </p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-xl border border-[#EED9BF] bg-white px-3 py-2">
+                        <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#85786A]">
+                          Minimal Pembayaran Awal
+                        </p>
+                        <p className="mt-0.5 text-xs font-extrabold text-[#512F10] tabular-nums">
+                          {kost.minStayMonths} Bulan Pertama (
+                          {formatRupiah(kost.price * kost.minStayMonths)})
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#EED9BF] bg-white px-3 py-2">
+                        <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#85786A]">
+                          Uang Jaminan / Deposit
+                        </p>
+                        <p className="mt-0.5 text-xs font-extrabold text-[#241D17] tabular-nums">
+                          {kost.deposit === 0
+                            ? 'Rp 0 (Gratis)'
+                            : formatRupiah(kost.deposit)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <h3 className="mt-5 text-xs font-bold uppercase tracking-wider text-[#6A5F53]">
+                Fasilitas Kamar &amp; Bersama
+              </h3>
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {kost.facilities.map((fac) => (
                   <div
                     key={fac}

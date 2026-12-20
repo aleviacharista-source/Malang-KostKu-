@@ -26,10 +26,6 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isGoogleUser() {
-      return isVerifiedUser() && request.auth.token.firebase.sign_in_provider == 'google.com';
-    }
-
     function isVerifiedOwner(userId) {
       return isVerifiedUser() && request.auth.uid == userId;
     }
@@ -66,7 +62,8 @@ service cloud.firestore {
         && data.email.size() <= 120
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
         && data.campus is string
-        && data.campus in ['Semua', 'UB', 'UM', 'UIN', 'Polinema']
+        && data.campus in ['Semua', 'BINUS', 'UB', 'UM', 'UIN', 'Polinema', 'Custom']
+        && (!('customCampus' in data) || (data.customCampus is string && data.customCampus.size() <= 100))
         && data.kostType is string
         && data.kostType in ['Putri', 'Putra', 'Campur']
         && data.maxBudget is number
@@ -169,7 +166,7 @@ service cloud.firestore {
         && data.googleMap.mapsUrl.size() <= 500
         && (!('radiusMeters' in data.googleMap) || (data.googleMap.radiusMeters is number && data.googleMap.radiusMeters >= 50 && data.googleMap.radiusMeters <= 50000))
         && data.campus is string
-        && data.campus in ['UB', 'UM', 'UIN', 'Polinema']
+        && data.campus in ['BINUS', 'UB', 'UM', 'UIN', 'Polinema']
         && data.kostType is string
         && data.kostType in ['Putri', 'Putra', 'Campur']
         && data.hasAC is bool
@@ -276,7 +273,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if true;
-      allow create: if isGoogleUser()
+      allow create: if isVerifiedUser()
         && isValidId(reviewId)
         && isValidReview(incoming())
         && incoming().keys().hasAll(['authorUid', 'nickname', 'rating', 'comment', 'createdAt'])
@@ -295,7 +292,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().keys().hasAll(['uid', 'displayName', 'email', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'campus', 'customCampus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'createdAt', 'updatedAt'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedOwner(userId)
@@ -305,7 +302,7 @@ service cloud.firestore {
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'campus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'campus', 'customCampus', 'kostType', 'maxBudget', 'quickReady', 'quickAcWifi', 'quickPrivateBath', 'updatedAt']);
       allow delete: if isVerifiedOwner(userId) && isValidId(userId);
 
       match /bookings/{bookingId} {

@@ -1,11 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider,
   User,
   getAuth,
-  getRedirectResult,
-  signInWithPopup,
-  signInWithRedirect,
 } from 'firebase/auth';
 import {
   Timestamp,
@@ -29,8 +25,6 @@ import { KostItem, UserPreferences } from './data/kostData';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
@@ -141,11 +135,19 @@ export interface ReviewDoc {
   createdAt?: Timestamp | null;
 }
 
-const VALID_CAMPUSES = ['Semua', 'UB', 'UM', 'UIN', 'Polinema'] as const;
+const VALID_CAMPUSES = [
+  'Semua',
+  'BINUS',
+  'UB',
+  'UM',
+  'UIN',
+  'Polinema',
+  'Custom',
+] as const;
 const VALID_TYPES = ['Putri', 'Putra', 'Campur'] as const;
 
 function sanitizePreferences(prefs: UserPreferences): UserPreferences {
-  const campus = VALID_CAMPUSES.includes(prefs.campus) ? prefs.campus : 'UB';
+  const campus = VALID_CAMPUSES.includes(prefs.campus) ? prefs.campus : 'BINUS';
   const kostType = VALID_TYPES.includes(prefs.kostType)
     ? prefs.kostType
     : 'Putri';
@@ -153,7 +155,12 @@ function sanitizePreferences(prefs: UserPreferences): UserPreferences {
     10000000,
     Math.max(600000, Math.round(Number(prefs.maxBudget) || 2500000))
   );
-  return {
+  const customCampus =
+    campus === 'Custom' && typeof prefs.customCampus === 'string'
+      ? prefs.customCampus.trim().slice(0, 100)
+      : undefined;
+
+  const base: UserPreferences = {
     campus,
     kostType,
     maxBudget,
@@ -161,6 +168,10 @@ function sanitizePreferences(prefs: UserPreferences): UserPreferences {
     quickAcWifi: Boolean(prefs.quickAcWifi),
     quickPrivateBath: Boolean(prefs.quickPrivateBath),
   };
+  if (customCampus) {
+    base.customCampus = customCampus;
+  }
+  return base;
 }
 
 export async function fetchUserProfile(
@@ -171,12 +182,19 @@ export async function fetchUserProfile(
     const snap = await getDoc(doc(db, 'users', uid));
     if (!snap.exists()) return null;
     const data = snap.data();
+    const rawCampus = VALID_CAMPUSES.includes(data.campus)
+      ? data.campus
+      : 'BINUS';
     return {
       uid: String(data.uid || uid),
       displayName: String(data.displayName || 'Pengguna KostKu'),
       email: String(data.email || ''),
       photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
-      campus: data.campus || 'UB',
+      campus: rawCampus,
+      customCampus:
+        typeof data.customCampus === 'string' && data.customCampus.trim()
+          ? data.customCampus.trim().slice(0, 100)
+          : undefined,
       kostType: data.kostType || 'Putri',
       maxBudget: Number(data.maxBudget || 2500000),
       quickReady: Boolean(data.quickReady),
@@ -431,10 +449,6 @@ export async function createSurveyInDb(
   }
 }
 
-export function isGoogleAuthenticated(user: User | null): boolean {
-  if (!user) return false;
-  return user.providerData.some((p) => p.providerId === 'google.com');
-}
 
 export async function fetchLatestReviews(): Promise<ReviewDoc[]> {
   const path = 'reviews';
@@ -474,8 +488,13 @@ export async function createReviewInDb(
     kostName?: string;
   }
 ): Promise<ReviewDoc> {
-  if (!isGoogleAuthenticated(user)) {
-    throw new Error('Hanya akun yang login dengan Google yang dapat mengirim ulasan.');
+  if (!user) {
+    throw new Error('Silakan login terlebih dahulu untuk mengirim ulasan.');
+  }
+  if (!user.emailVerified) {
+    throw new Error(
+      'Silakan verifikasi email Anda terlebih dahulu sebelum mengirim ulasan.'
+    );
   }
 
   const nickname = input.nickname.trim().slice(0, 50);
@@ -570,114 +589,3 @@ export async function deleteReviewInDb(reviewId: string): Promise<void> {
   }
 }
 
-export class GooglePopupBlockedError extends Error {
-  public readonly inIframe: boolean;
-  constructor(message: string, inIframe: boolean) {
-    super(message);
-    this.name = 'GooglePopupBlockedError';
-    this.inIframe = inIframe;
-  }
-}
-
-export function isInsideIframe(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-}
-
-export type GoogleRedirectContext = 'auth_modal' | 'review' | 'admin';
-
-const REDIRECT_CTX_KEY = 'kostku_google_redirect_ctx';
-
-export function peekGoogleRedirectContext(): GoogleRedirectContext | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const val = window.sessionStorage.getItem(REDIRECT_CTX_KEY);
-    if (val === 'auth_modal' || val === 'review' || val === 'admin') {
-      return val;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function consumeGoogleRedirectContext(): GoogleRedirectContext | null {
-  const val = peekGoogleRedirectContext();
-  if (typeof window !== 'undefined' && val) {
-    try {
-      window.sessionStorage.removeItem(REDIRECT_CTX_KEY);
-    } catch {
-      // Ignore storage error
-    }
-  }
-  return val;
-}
-
-export type GoogleSignInOutcome =
-  | { status: 'signed_in'; user: User }
-  | { status: 'redirecting' };
-
-export async function signInWithGoogleSmart(
-  context: GoogleRedirectContext
-): Promise<GoogleSignInOutcome> {
-  try {
-    const cred = await signInWithPopup(auth, googleProvider);
-    return { status: 'signed_in', user: cred.user };
-  } catch (err) {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code?: string }).code)
-        : '';
-
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
-    ) {
-      if (!isInsideIframe()) {
-        try {
-          window.sessionStorage.setItem(REDIRECT_CTX_KEY, context);
-        } catch {
-          // Ignore storage error
-        }
-        await signInWithRedirect(auth, googleProvider);
-        return { status: 'redirecting' };
-      }
-
-      throw new GooglePopupBlockedError(
-        'Pop-up login diblokir oleh browser di tampilan pratinjau. Izinkan pop-up untuk situs ini atau buka halaman di tab baru untuk login Google.',
-        true
-      );
-    }
-
-    if (code === 'auth/popup-closed-by-user') {
-      throw new Error(
-        'Jendela login Google ditutup sebelum selesai. Silakan coba lagi.'
-      );
-    }
-
-    if (code === 'auth/cancelled-popup-request') {
-      throw new Error(
-        'Permintaan login Google sebelumnya dibatalkan. Silakan klik lagi.'
-      );
-    }
-
-    if (code === 'auth/unauthorized-domain') {
-      const host =
-        typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
-      throw new Error(
-        `Domain (${host}) belum terdaftar di Authorized Domains Firebase Authentication.`
-      );
-    }
-
-    throw err;
-  }
-}
-
-export async function readGoogleRedirectResult(): Promise<User | null> {
-  const result = await getRedirectResult(auth);
-  return result?.user ?? null;
-}

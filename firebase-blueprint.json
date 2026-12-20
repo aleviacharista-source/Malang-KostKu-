@@ -26,7 +26,11 @@
         },
         "campus": {
           "type": "string",
-          "enum": ["Semua", "UB", "UM", "UIN", "Polinema"]
+          "enum": ["Semua", "BINUS", "UB", "UM", "UIN", "Polinema", "Custom"]
+        },
+        "customCampus": {
+          "type": "string",
+          "maxLength": 100
         },
         "kostType": {
           "type": "string",
@@ -232,7 +236,7 @@
         },
         "campus": {
           "type": "string",
-          "enum": ["UB", "UM", "UIN", "Polinema"]
+          "enum": ["BINUS", "UB", "UM", "UIN", "Polinema"]
         },
         "kostType": {
           "type": "string",
@@ -399,7 +403,7 @@
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },
-      "description": "Ulasan publik dari pengguna terautentikasi Google"
+      "description": "Ulasan publik dari pengguna terautentikasi email"
     }
   }
 }

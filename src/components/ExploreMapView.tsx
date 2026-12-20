@@ -41,7 +41,20 @@ export const ExploreMapView: React.FC<ExploreMapViewProps> = ({
 
   const filteredKosts = useMemo(() => {
     return KOST_LIST.filter((k) => {
-      if (preferences.campus !== 'Semua' && k.campus !== preferences.campus) {
+      if (preferences.campus === 'Custom') {
+        const customQ = (preferences.customCampus || '').trim().toLowerCase();
+        if (customQ) {
+          const matchesCustom =
+            k.name.toLowerCase().includes(customQ) ||
+            k.address.toLowerCase().includes(customQ) ||
+            k.areaLabel.toLowerCase().includes(customQ) ||
+            k.description.toLowerCase().includes(customQ);
+          if (!matchesCustom) return false;
+        }
+      } else if (
+        preferences.campus !== 'Semua' &&
+        k.campus !== preferences.campus
+      ) {
         return false;
       }
       if (typeFilter !== 'Semua' && k.type !== typeFilter) {
@@ -77,6 +90,13 @@ export const ExploreMapView: React.FC<ExploreMapViewProps> = ({
   const activeCampusObj =
     CAMPUSES.find((c) => c.code === preferences.campus) || CAMPUSES[0];
 
+  const activeMapFocusLabel =
+    preferences.campus === 'Custom'
+      ? preferences.customCampus?.trim() || 'Lokasi Kampus Lainnya (Custom)'
+      : preferences.campus === 'Semua'
+      ? 'Semua Area Malang'
+      : activeCampusObj.fullName;
+
   const highlightedKost =
     KOST_LIST.find((k) => k.id === highlightedId) ||
     filteredKosts[0] ||
@@ -89,13 +109,13 @@ export const ExploreMapView: React.FC<ExploreMapViewProps> = ({
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#925D2F]">
             <Compass className="h-3.5 w-3.5" />
-            <span>PETA INTERAKTIF & RADIUS KAMPUS MALANG</span>
+            <span>PETA INTERAKTIF &amp; RADIUS KAMPUS MALANG</span>
           </span>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#241D17] sm:text-3xl">
-            Cari Kost & Eksplorasi Peta Sekitar Kampus
+            Cari Kost &amp; Eksplorasi Peta Sekitar Kampus
           </h1>
           <p className="mt-1 text-sm text-[#6A5F53]">
-            Filter berdasarkan radius jarak jalan kaki dari gerbang utama UB, UM, UIN, dan Polinema.
+            Filter berdasarkan radius jarak dari BINUS Malang, UB, UM, UIN, Polinema, atau ketik lokasi kampus custom.
           </p>
         </div>
 
@@ -119,80 +139,134 @@ export const ExploreMapView: React.FC<ExploreMapViewProps> = ({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-[#EAE3DA] bg-white p-4 shadow-xs lg:grid-cols-12 lg:items-center">
-        <div className="relative lg:col-span-4">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85786A]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama kost, Suhat, Sigura, Dinoyo..."
-            className="w-full rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] py-2.5 pl-10 pr-4 text-sm text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 lg:col-span-4">
-          {(['Semua', 'Putri', 'Putra', 'Campur'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTypeFilter(t)}
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                typeFilter === t
-                  ? 'bg-[#512F10] text-white'
-                  : 'border border-[#EAE3DA] bg-[#FAF7F3] text-[#6A5F53] hover:text-[#241D17]'
-              }`}
-            >
-              {t === 'Semua' ? 'Semua Tipe' : `Kost ${t}`}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-4">
-          <div className="flex-1 min-w-[160px]">
-            <div className="flex justify-between text-[11px] font-semibold text-[#6A5F53]">
-              <span>Maks Budget</span>
-              <span className="text-[#512F10] tabular-nums">
-                {formatRupiah(preferences.maxBudget)}
-              </span>
-            </div>
+      <div className="mt-6 space-y-3 rounded-2xl border border-[#EAE3DA] bg-white p-4 shadow-xs">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
+          <div className="relative lg:col-span-3">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85786A]" />
             <input
-              type="range"
-              min={1000000}
-              max={4500000}
-              step={100000}
-              value={preferences.maxBudget}
-              onChange={(e) =>
-                onUpdatePreferences({
-                  ...preferences,
-                  maxBudget: Number(e.target.value),
-                })
-              }
-              className="kostku-slider mt-1.5 w-full bg-[#E5DFD6]"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama kost, Araya, Suhat..."
+              className="w-full rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] py-2.5 pl-10 pr-4 text-sm text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setTypeFilter('Semua');
-              setRadiusMeters(2000);
-              onUpdatePreferences({
-                campus: 'Semua',
-                kostType: 'Putri',
-                maxBudget: 3500000,
-                quickReady: false,
-                quickAcWifi: false,
-                quickPrivateBath: false,
-              });
-            }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#EAE3DA] px-3 py-2 text-xs font-semibold text-[#6A5F53] hover:bg-[#FAF7F3]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Reset</span>
-          </button>
+          <div className="lg:col-span-3">
+            <select
+              aria-label="Pilih lokasi kampus"
+              value={preferences.campus}
+              onChange={(e) =>
+                onUpdatePreferences({
+                  ...preferences,
+                  campus: e.target.value as CampusCode,
+                })
+              }
+              className="w-full cursor-pointer rounded-xl border border-[#EAE3DA] bg-[#FAF7F3] px-3 py-2.5 text-xs font-semibold text-[#241D17] focus:border-[#512F10] focus:outline-none"
+            >
+              {CAMPUSES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+              <option value="Semua">Semua Area Malang</option>
+              <option value="Custom">Lokasi Kampus Lainnya (Custom)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 lg:col-span-3">
+            {(['Semua', 'Putri', 'Putra', 'Campur'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTypeFilter(t)}
+                className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  typeFilter === t
+                    ? 'bg-[#512F10] text-white'
+                    : 'border border-[#EAE3DA] bg-[#FAF7F3] text-[#6A5F53] hover:text-[#241D17]'
+                }`}
+              >
+                {t === 'Semua' ? 'Semua' : t}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5 lg:col-span-3">
+            <div className="flex-1 min-w-[130px]">
+              <div className="flex justify-between text-[11px] font-semibold text-[#6A5F53]">
+                <span>Maks Budget</span>
+                <span className="text-[#512F10] tabular-nums">
+                  {formatRupiah(preferences.maxBudget)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={1000000}
+                max={4500000}
+                step={100000}
+                value={preferences.maxBudget}
+                onChange={(e) =>
+                  onUpdatePreferences({
+                    ...preferences,
+                    maxBudget: Number(e.target.value),
+                  })
+                }
+                className="kostku-slider mt-1.5 w-full bg-[#E5DFD6]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setTypeFilter('Semua');
+                setRadiusMeters(2000);
+                onUpdatePreferences({
+                  campus: 'Semua',
+                  customCampus: '',
+                  kostType: 'Putri',
+                  maxBudget: 3500000,
+                  quickReady: false,
+                  quickAcWifi: false,
+                  quickPrivateBath: false,
+                });
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#EAE3DA] px-3 py-2 text-xs font-semibold text-[#6A5F53] hover:bg-[#FAF7F3]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
+
+        {preferences.campus === 'Custom' && (
+          <div className="flex flex-col gap-2 border-t border-[#EFEAE2] pt-3 sm:flex-row sm:items-center">
+            <label
+              htmlFor="explore-custom-campus"
+              className="shrink-0 text-xs font-bold text-[#512F10]"
+            >
+              Lokasi Kampus Custom:
+            </label>
+            <div className="relative flex-1">
+              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#925D2F]" />
+              <input
+                id="explore-custom-campus"
+                type="text"
+                maxLength={100}
+                value={preferences.customCampus || ''}
+                onChange={(e) =>
+                  onUpdatePreferences({
+                    ...preferences,
+                    campus: 'Custom',
+                    customCampus: e.target.value,
+                  })
+                }
+                placeholder="Contoh: UMM, ITN, Universitas Ma Chung, Blimbing..."
+                className="w-full rounded-xl border border-[#D8CFC3] bg-[#FAF7F3] py-2 pl-9 pr-3 text-xs font-medium text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Split: Left List + Right Interactive Campus Radius Map */}
@@ -269,16 +343,16 @@ export const ExploreMapView: React.FC<ExploreMapViewProps> = ({
         {/* Right Interactive Campus Map Panel */}
         <div className="lg:col-span-5">
           <div className="sticky top-28 overflow-hidden rounded-3xl border border-[#EAE3DA] bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#EFEAE2] px-5 py-3.5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE2] px-5 py-3.5">
+              <div className="min-w-0">
                 <p className="text-xs font-bold text-[#241D17]">
                   Peta Radius Kampus Malang
                 </p>
-                <p className="text-[11px] text-[#6A5F53]">
-                  Titik fokus: {activeCampusObj.fullName}
+                <p className="truncate text-[11px] text-[#6A5F53]">
+                  Titik fokus: {activeMapFocusLabel}
                 </p>
               </div>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 {CAMPUSES.map((c) => (
                   <button
                     key={c.code}

@@ -37,8 +37,9 @@ export const PreferenceModal: React.FC<PreferenceModalProps> = ({
   if (!isOpen) return null;
 
   const campusOptions: { code: CampusCode; label: string }[] = [
-    { code: 'Semua', label: 'Semua Area Malang' },
     ...CAMPUSES.map((c) => ({ code: c.code, label: c.label })),
+    { code: 'Semua', label: 'Semua Area Malang' },
+    { code: 'Custom', label: 'Lokasi Kampus Lainnya (Custom)' },
   ];
 
   const handleSave = async () => {
@@ -102,6 +103,19 @@ export const PreferenceModal: React.FC<PreferenceModalProps> = ({
                 </option>
               ))}
             </select>
+
+            {draft.campus === 'Custom' && (
+              <input
+                type="text"
+                maxLength={100}
+                value={draft.customCampus || ''}
+                onChange={(e) =>
+                  setDraft({ ...draft, customCampus: e.target.value })
+                }
+                placeholder="Ketik nama kampus (cth: UMM, ITN, Ma Chung)..."
+                className="mt-2 w-full rounded-xl border border-[#D8CFC3] bg-white px-3.5 py-2 text-xs font-medium text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
+              />
+            )}
           </div>
 
           <div>

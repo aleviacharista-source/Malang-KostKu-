@@ -1,6 +1,13 @@
 export type KostType = 'Putri' | 'Putra' | 'Campur';
 
-export type CampusCode = 'Semua' | 'UB' | 'UM' | 'UIN' | 'Polinema';
+export type CampusCode =
+  | 'Semua'
+  | 'BINUS'
+  | 'UB'
+  | 'UM'
+  | 'UIN'
+  | 'Polinema'
+  | 'Custom';
 
 export type NavTab =
   | 'beranda'
@@ -14,7 +21,7 @@ export interface KostItem {
   name: string;
   address: string;
   areaLabel: string;
-  campus: Exclude<CampusCode, 'Semua'>;
+  campus: Exclude<CampusCode, 'Semua' | 'Custom'>;
   distanceText: string;
   distanceMeters: number;
   type: KostType;
@@ -37,6 +44,8 @@ export interface KostItem {
   deposit: number;
   electricityNote: string;
   waterNote: string;
+  minStayMonths: number;
+  paymentTerms: string;
   mapPos: { x: number; y: number };
   rules: string[];
 }
@@ -48,7 +57,7 @@ export interface MalangAreaHighlight {
   description: string;
   activeCount: number;
   image: string;
-  campus: Exclude<CampusCode, 'Semua'>;
+  campus: Exclude<CampusCode, 'Semua' | 'Custom'>;
   tourTitle: string;
   tourSubtitle: string;
   updatedText: string;
@@ -56,6 +65,7 @@ export interface MalangAreaHighlight {
 
 export interface UserPreferences {
   campus: CampusCode;
+  customCampus?: string;
   kostType: KostType;
   maxBudget: number;
   quickReady: boolean;
@@ -70,6 +80,44 @@ export const USER_AVATAR_IMAGE =
   '/src/assets/images/avatar_nadia_1795676662730.jpg';
 
 export const KOST_LIST: KostItem[] = [
+  {
+    id: 'araya-living-binus',
+    name: 'Araya Living BINUS',
+    address: 'Jl. Araya Mansion No. 12, Tirtomoyo, Pakis',
+    areaLabel: 'Araya • Dekat BINUS Malang',
+    campus: 'BINUS',
+    distanceText: '350m dari Kampus BINUS Malang',
+    distanceMeters: 350,
+    type: 'Campur',
+    typeBadge: 'Campur • Dekat BINUS',
+    statusType: 'ready',
+    statusBadge: 'Ready • Sisa 3 Kamar',
+    roomsLeft: 3,
+    price: 1850000,
+    priceNote: 'Mulai dari',
+    image: '/src/assets/images/kost_mansion_cengger_1795676660593.jpg',
+    facilities: ['AC', 'KM Dalam', 'WiFi 100M', 'Meja Kerja'],
+    hasAC: true,
+    hasWifi: true,
+    hasPrivateBath: true,
+    has360: true,
+    rating: 4.9,
+    reviewCount: 38,
+    description:
+      'Kost modern di kawasan Araya yang sangat dekat dengan Kampus BINUS @Malang. Didesain nyaman untuk mahasiswa dengan meja belajar luas, koneksi internet stabil, keamanan CCTV 24 jam, dan akses cepat ke Plaza Araya.',
+    roomSize: '3.5 x 4.5 m',
+    deposit: 500000,
+    electricityNote: 'Token prabayar pribadi per kamar',
+    waterNote: 'Sudah termasuk air bersih & kebersihan mingguan',
+    minStayMonths: 3,
+    paymentTerms: 'Wajib minimal pembayaran 3 bulan pertama di awal (+ deposit keamanan yang dikembalikan saat check-out).',
+    mapPos: { x: 80, y: 24 },
+    rules: [
+      'Akses kartu pintar penghuni 24 jam penuh',
+      'Tamu hanya diperbolehkan di lounge bersama hingga pukul 21.30 WIB',
+      'Parkir motor dalam gerbang beratap & CCTV aktif',
+    ],
+  },
   {
     id: 'griya-brawijaya-suhat',
     name: 'Griya Brawijaya Suhat',
@@ -99,6 +147,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 0,
     electricityNote: 'Token pribadi per kamar (estimasi Rp 80rb–120rb/bln)',
     waterNote: 'Sudah termasuk biaya air PDAM & kebersihan',
+    minStayMonths: 3,
+    paymentTerms: 'Wajib minimal pembayaran 3 bulan pertama di awal saat check-in.',
     mapPos: { x: 48, y: 42 },
     rules: [
       'Akses gerbang 24 jam dengan kartu pintar penghuni',
@@ -135,6 +185,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 0,
     electricityNote: 'Sudah termasuk listrik pemakaian wajar',
     waterNote: 'Air bersih lancar 24 jam + water heater bersama',
+    minStayMonths: 1,
+    paymentTerms: 'Pembayaran fleksibel, minimal 1 bulan di awal tanpa deposit.',
     mapPos: { x: 32, y: 54 },
     rules: [
       'Bebas jam malam dengan kunci gerbang masing-masing',
@@ -171,6 +223,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 0,
     electricityNote: 'Token mandiri per kamar',
     waterNote: 'Sudah termasuk iuran air & sampah bulanan',
+    minStayMonths: 3,
+    paymentTerms: 'Wajib minimal pembayaran 3 bulan pertama di awal sewa.',
     mapPos: { x: 24, y: 31 },
     rules: [
       'Khusus mahasiswi / karyawati muslimah atau umum yang tertib',
@@ -207,6 +261,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 500000,
     electricityNote: 'Token prabayar 1300VA per unit kamar',
     waterNote: 'Gratis air panas/dingin & housekeeping 1x seminggu',
+    minStayMonths: 3,
+    paymentTerms: 'Wajib minimal pembayaran 3 bulan pertama di awal (+ deposit keamanan).',
     mapPos: { x: 70, y: 29 },
     rules: [
       'Akses fingerprint 24 jam penuh',
@@ -243,6 +299,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 0,
     electricityNote: 'Sudah termasuk listrik dasar, tambahan AC via meteran',
     waterNote: 'Gratis air PDAM & WiFi fiber',
+    minStayMonths: 1,
+    paymentTerms: 'Minimal pembayaran 1 bulan pertama di awal, tersedia opsi 3 & 6 bulan.',
     mapPos: { x: 56, y: 69 },
     rules: [
       'Khusus mahasiswi aktif',
@@ -279,6 +337,8 @@ export const KOST_LIST: KostItem[] = [
     deposit: 0,
     electricityNote: 'Token masing-masing kamar',
     waterNote: 'Sudah termasuk biaya air & sampah',
+    minStayMonths: 6,
+    paymentTerms: 'Khusus kontrak semester: minimal pembayaran 6 bulan pertama di awal.',
     mapPos: { x: 64, y: 47 },
     rules: [
       'Akses kunci gerbang pribadi 24 jam',
@@ -331,6 +391,7 @@ export const AREA_HIGHLIGHTS: MalangAreaHighlight[] = [
 ];
 
 export const CAMPUSES = [
+  { code: 'BINUS' as const, label: 'BINUS Malang', fullName: 'BINUS University @Malang', pos: { x: 80, y: 24 } },
   { code: 'UB' as const, label: 'UB (Brawijaya)', fullName: 'Universitas Brawijaya', pos: { x: 46, y: 46 } },
   { code: 'UM' as const, label: 'UM (Negeri Malang)', fullName: 'Universitas Negeri Malang', pos: { x: 54, y: 66 } },
   { code: 'UIN' as const, label: 'UIN Maulana Malik', fullName: 'UIN Maulana Malik Ibrahim', pos: { x: 26, y: 34 } },

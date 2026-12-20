@@ -9,7 +9,6 @@ import {
 import {
   AlertCircle,
   CheckCircle2,
-  ExternalLink,
   Lock,
   Mail,
   Sparkles,
@@ -23,11 +22,7 @@ import {
   UserPreferences,
   formatRupiah,
 } from '../data/kostData';
-import {
-  GooglePopupBlockedError,
-  auth,
-  signInWithGoogleSmart,
-} from '../firebase';
+import { auth } from '../firebase';
 
 export type AuthMode = 'login' | 'signin';
 
@@ -53,49 +48,26 @@ function mapAuthError(err: unknown): string {
       ? String((err as { code?: string }).code)
       : '';
   switch (code) {
-    case 'auth/popup-closed-by-user':
-      return 'Jendela login Google ditutup sebelum selesai. Silakan coba lagi.';
-    case 'auth/popup-blocked':
-      return 'Pop-up login diblokir oleh browser. Izinkan pop-up untuk melanjutkan.';
     case 'auth/operation-not-allowed':
-      return 'Login Email/Password belum diaktifkan di Firebase Console. Gunakan tombol Google di atas untuk masuk instan, atau aktifkan provider Email/Password di Firebase Authentication.';
+      return 'Login Email/Password belum diaktifkan di Firebase Console. Aktifkan provider Email/Password pada menu Firebase Authentication → Sign-in method.';
     case 'auth/email-already-in-use':
-      return 'Email ini sudah terdaftar. Silakan pindah ke tab Login atau masuk menggunakan Google.';
+      return 'Email ini sudah terdaftar. Silakan pindah ke tab Login.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Email atau kata sandi tidak cocok. Periksa kembali atau gunakan Google Auth.';
+      return 'Email atau kata sandi tidak cocok. Silakan periksa kembali.';
     case 'auth/weak-password':
       return 'Kata sandi minimal terdiri dari 6 karakter.';
     case 'auth/invalid-email':
       return 'Format email tidak valid.';
+    case 'auth/too-many-requests':
+      return 'Terlalu banyak percobaan login. Silakan tunggu beberapa saat lalu coba lagi.';
     default:
       return err instanceof Error
         ? err.message
         : 'Terjadi kendala saat autentikasi. Silakan coba lagi.';
   }
 }
-
-const GoogleMark = () => (
-  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-    />
-  </svg>
-);
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
@@ -112,7 +84,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [prefs, setPrefs] = useState<UserPreferences>(defaultPreferences);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [popupBlockedInIframe, setPopupBlockedInIframe] = useState(false);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -120,7 +91,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setMode(initialMode);
       setPrefs(defaultPreferences);
       setErrorMsg(null);
-      setPopupBlockedInIframe(false);
       setInfoMsg(null);
     }
   }, [isOpen, initialMode, defaultPreferences]);
@@ -128,40 +98,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (!isOpen) return null;
 
   const campusOptions: { code: CampusCode; label: string }[] = [
-    { code: 'Semua', label: 'Semua Area Malang' },
     ...CAMPUSES.map((c) => ({ code: c.code, label: c.label })),
+    { code: 'Semua', label: 'Semua Area Malang' },
+    { code: 'Custom', label: 'Lokasi Kampus Lainnya (Custom)' },
   ];
-
-  const handleGoogleAuth = async () => {
-    setErrorMsg(null);
-    setPopupBlockedInIframe(false);
-    setInfoMsg(null);
-    setLoading(true);
-    try {
-      const outcome = await signInWithGoogleSmart('auth_modal');
-      if (outcome.status === 'redirecting') {
-        return;
-      }
-      await onAuthSuccess(outcome.user, {
-        mode,
-        preferences: mode === 'signin' ? prefs : undefined,
-        displayName:
-          mode === 'signin' && fullName.trim()
-            ? fullName.trim()
-            : outcome.user.displayName || undefined,
-      });
-      onClose();
-    } catch (err) {
-      if (err instanceof GooglePopupBlockedError && err.inIframe) {
-        setPopupBlockedInIframe(true);
-        setErrorMsg(err.message);
-      } else {
-        setErrorMsg(mapAuthError(err));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,7 +177,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <p className="text-xs text-[#6A5F53]">
               {promptMessage ||
                 (mode === 'login'
-                  ? 'Masuk dengan Google atau email untuk melihat detail kost & fitur lengkap.'
+                  ? 'Masuk dengan email & kata sandi untuk melihat detail kost & fitur lengkap.'
                   : 'Isi preferensi kost impian Anda di Malang saat mendaftar akun baru.')}
             </p>
           </div>
@@ -312,6 +252,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </option>
                     ))}
                   </select>
+                  {prefs.campus === 'Custom' && (
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={prefs.customCampus || ''}
+                      onChange={(e) =>
+                        setPrefs({ ...prefs, customCampus: e.target.value })
+                      }
+                      placeholder="Contoh: UMM, ITN, Ma Chung..."
+                      className="mt-2 w-full rounded-xl border border-[#D8CFC3] bg-white px-3 py-1.5 text-xs font-medium text-[#241D17] placeholder:text-[#85786A] focus:border-[#512F10] focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -415,44 +367,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
-          {/* Google Auth Button */}
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleGoogleAuth}
-            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#D8CFC3] bg-white py-3 text-xs font-bold text-[#241D17] shadow-2xs transition-colors hover:bg-[#FAF7F3] disabled:opacity-60"
-          >
-            <GoogleMark />
-            <span>
-              {mode === 'login'
-                ? 'Login dengan Google'
-                : 'Sign Up dengan Google & Simpan Preferensi'}
-            </span>
-          </button>
-
-          <div className="flex items-center gap-3 text-[11px] text-[#85786A]">
-            <div className="h-px flex-1 bg-[#EFEAE2]" />
-            <span>atau gunakan email</span>
-            <div className="h-px flex-1 bg-[#EFEAE2]" />
-          </div>
-
           {errorMsg && (
-            <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#B91C1C] space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-              {popupBlockedInIframe && typeof window !== 'undefined' && (
-                <a
-                  href={window.location.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#512F10] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#3A2009]"
-                >
-                  <span>Buka Halaman di Tab Baru</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
+            <div className="flex items-start gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#B91C1C]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
             </div>
           )}
 

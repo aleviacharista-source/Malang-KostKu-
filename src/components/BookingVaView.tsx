@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Check,
@@ -79,6 +79,17 @@ export const BookingVaView: React.FC<BookingVaViewProps> = ({
   const availableKosts = KOST_LIST.filter((k) => k.statusType !== 'full');
   const activeKost =
     selectedKost.statusType === 'full' ? availableKosts[0] : selectedKost;
+
+  useEffect(() => {
+    if (durationMonths < activeKost.minStayMonths) {
+      const allowed = ([1, 3, 6] as const).find(
+        (m) => m >= activeKost.minStayMonths
+      );
+      if (allowed) {
+        setDurationMonths(allowed);
+      }
+    }
+  }, [activeKost.id, activeKost.minStayMonths, durationMonths]);
 
   const subtotal = activeKost.price * durationMonths;
   const totalPay = subtotal + activeKost.deposit;
@@ -316,24 +327,33 @@ export const BookingVaView: React.FC<BookingVaViewProps> = ({
               </div>
 
               <div className="mt-4">
-                <label className="block text-[11px] font-semibold text-[#6A5F53]">
-                  Durasi Pembayaran
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-[#6A5F53]">
+                    Durasi Pembayaran
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#925D2F]">
+                    Minimal {activeKost.minStayMonths} bulan pertama sesuai ketentuan kost
+                  </span>
+                </div>
                 <div className="mt-2 grid grid-cols-3 gap-2">
-                  {([1, 3, 6] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setDurationMonths(m)}
-                      className={`cursor-pointer rounded-xl border py-2.5 text-xs font-bold transition-colors ${
-                        durationMonths === m
-                          ? 'border-[#512F10] bg-[#512F10] text-white'
-                          : 'border-[#EAE3DA] bg-[#FAF7F3] text-[#5C5044] hover:border-[#C6BAB0]'
-                      }`}
-                    >
-                      {m} Bulan
-                    </button>
-                  ))}
+                  {([1, 3, 6] as const).map((m) => {
+                    const isBelowMin = m < activeKost.minStayMonths;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isBelowMin}
+                        onClick={() => setDurationMonths(m)}
+                        className={`cursor-pointer rounded-xl border py-2.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                          durationMonths === m
+                            ? 'border-[#512F10] bg-[#512F10] text-white'
+                            : 'border-[#EAE3DA] bg-[#FAF7F3] text-[#5C5044] hover:border-[#C6BAB0]'
+                        }`}
+                      >
+                        {m} Bulan
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
