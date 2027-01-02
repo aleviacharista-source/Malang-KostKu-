@@ -151,8 +151,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose();
       }
     } catch (err) {
-      setErrorMsg(mapAuthError(err));
-    } finally {
+  console.error('Firebase Login Error:', err);
+  setErrorMsg(mapAuthError(err));
+} finally {
       setLoading(false);
     }
   };
